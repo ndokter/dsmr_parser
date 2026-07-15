@@ -12,6 +12,7 @@ DSMR_VERSIONS = {
     '5B': (telegram_specifications.BELGIUM_FLUVIUS, SERIAL_SETTINGS_V5),
     '5L': (telegram_specifications.LUXEMBOURG_SMARTY, SERIAL_SETTINGS_V5),
     '5S': (telegram_specifications.SWEDEN, SERIAL_SETTINGS_V5),
+    '5SWISS': (telegram_specifications.SWISS, SERIAL_SETTINGS_V5),
     'Q3D': (telegram_specifications.Q3D, SERIAL_SETTINGS_V5),
     'ISKRA_IE': (telegram_specifications.ISKRA_IE, SERIAL_SETTINGS_V5),
     '5EONHU': (telegram_specifications.EON_HUNGARY, SERIAL_SETTINGS_V5),
