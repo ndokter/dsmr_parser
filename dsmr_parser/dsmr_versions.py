@@ -18,4 +18,5 @@ DSMR_VERSIONS = {
     '5EONHU': (telegram_specifications.EON_HUNGARY, SERIAL_SETTINGS_V5),
     'MSn': (telegram_specifications.MSN, SERIAL_SETTINGS_V5),
     'SAGEMCOM_T210_D_R': (telegram_specifications.SAGEMCOM_T210_D_R, SERIAL_SETTINGS_V5),
+    '5ESOLT': (telegram_specifications.V5_ESO_LT, SERIAL_SETTINGS_V5),
 }
