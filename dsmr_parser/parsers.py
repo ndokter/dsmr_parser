@@ -341,9 +341,18 @@ class MaxDemandParser(DSMRObjectParser):
 
         obis_id_code = self._parse_obis_id_code(line)
 
-        objects = []
+        if not values or not values[0].isdigit():
+            raise ParseError('Invalid max demand history count')
 
         count = int(values[0])
+        # Some Fluvius meters report a count without any history records.
+        if len(values) == 1:
+            return []
+
+        if len(values) != 3 + count * 3:
+            raise ParseError('Max demand history does not match the reported count')
+
+        objects = []
         for i in range(1, count + 1):
             timestamp_month = ValueParser(timestamp).parse(values[i * 3 + 0])
             timestamp_occurred = ValueParser(timestamp).parse(values[i * 3 + 1])
