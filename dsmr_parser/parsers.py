@@ -292,7 +292,20 @@ class MBusParser(DSMRObjectParser):
     2) Time Stamp (TST) of capture time of measurement value
     3) Measurement value 1 (most recent entry of buffer attribute without unit)
     4) Unit of measurement values (Unit of capture objects attribute)
+
+    Some meters (e.g. Iskra IE.5) send the value before the timestamp:
+    '1-0:1.6.0(006.4*kW)(261023051500)'. That order is swapped back here.
     """
+
+    def _parse_values(self, values):
+        # Swap to (timestamp)(value) when the value came first:
+        #   ['200509134558S', '02.589*kW'] -> unchanged
+        #   ['006.4*kW', '261023051500'] -> ['261023051500', '006.4*kW']
+        if len(values) == 2 and values[0] and '*' in values[0] \
+                and (values[1] is None or '*' not in values[1]):
+            values = [values[1], values[0]]
+
+        return super()._parse_values(values)
 
     def parse(self, line):
         return MBusObject(
@@ -328,9 +341,18 @@ class MaxDemandParser(DSMRObjectParser):
 
         obis_id_code = self._parse_obis_id_code(line)
 
-        objects = []
+        if not values or not values[0].isdigit():
+            raise ParseError('Invalid max demand history count')
 
         count = int(values[0])
+        # Some Fluvius meters report a count without any history records.
+        if len(values) == 1:
+            return []
+
+        if len(values) != 3 + count * 3:
+            raise ParseError('Max demand history does not match the reported count')
+
+        objects = []
         for i in range(1, count + 1):
             timestamp_month = ValueParser(timestamp).parse(values[i * 3 + 0])
             timestamp_occurred = ValueParser(timestamp).parse(values[i * 3 + 1])

@@ -16,6 +16,62 @@ from test.example_telegrams import TELEGRAM_FLUVIUS_V171, TELEGRAM_FLUVIUS_V171_
 class TelegramParserFluviusTest(unittest.TestCase):
     """ Test parsing of a DSMR Fluvius telegram. """
 
+    @staticmethod
+    def telegram_with_monthly_history(history):
+        telegram = ''.join(
+            history + '\r\n' if line.startswith('0-0:98.1.0') else line
+            for line in TELEGRAM_FLUVIUS_V171.splitlines(keepends=True)
+        )
+        contents = telegram[:telegram.index('!') + 1]
+        return '{}{:04X}\r\n'.format(contents, TelegramParser.crc16(contents))
+
+    def test_count_only_monthly_history(self):
+        parser = TelegramParser(telegram_specifications.BELGIUM_FLUVIUS)
+        expected = json.loads(parser.parse(TELEGRAM_FLUVIUS_V171, throw_ex=True).to_json())
+        expected['BELGIUM_MAXIMUM_DEMAND_13_MONTHS'] = []
+
+        for history in (
+            '0-0:98.1.0(12)',
+            '0-0:98.1.0(0)',
+            '0-0:98.1.0(0)(1-0:1.6.0)(1-0:1.6.0)',
+        ):
+            with self.subTest(history=history):
+                telegram = self.telegram_with_monthly_history(history)
+                result = parser.parse(telegram, throw_ex=True)
+                self.assertEqual(json.loads(result.to_json()), expected)
+
+    def test_invalid_monthly_history_keeps_other_readings(self):
+        parser = TelegramParser(telegram_specifications.BELGIUM_FLUVIUS)
+        expected = json.loads(parser.parse(TELEGRAM_FLUVIUS_V171, throw_ex=True).to_json())
+        del expected['BELGIUM_MAXIMUM_DEMAND_13_MONTHS']
+
+        for history in (
+            '0-0:98.1.0()',
+            '0-0:98.1.0(invalid)',
+            '0-0:98.1.0(-1)',
+            '0-0:98.1.0invalid',
+            '0-0:98.1.0(1)(1-0:1.6.0)',
+            '0-0:98.1.0(1)(1-0:1.6.0)(1-0:1.6.0)(200501000000S)(200423192538S)',
+            '0-0:98.1.0(2)(1-0:1.6.0)(1-0:1.6.0)(200501000000S)(200423192538S)(03.695*kW)',
+            '0-0:98.1.0(0)(1-0:1.6.0)(1-0:1.6.0)(200501000000S)(200423192538S)(03.695*kW)',
+        ):
+            with self.subTest(history=history):
+                telegram = self.telegram_with_monthly_history(history)
+                with self.assertLogs('dsmr_parser.parsers', level='ERROR'):
+                    result = parser.parse(telegram)
+                self.assertEqual(json.loads(result.to_json()), expected)
+
+                with self.assertLogs('dsmr_parser.parsers', level='ERROR'):
+                    with self.assertRaises(ParseError):
+                        parser.parse(telegram, throw_ex=True)
+
+    def test_count_only_monthly_history_still_validates_checksum(self):
+        telegram = self.telegram_with_monthly_history('0-0:98.1.0(12)')
+        corrupted = telegram.replace('1-0:1.8.1(000000.034*kWh)', '1-0:1.8.1(000000.035*kWh)')
+        parser = TelegramParser(telegram_specifications.BELGIUM_FLUVIUS)
+        with self.assertRaises(InvalidChecksumError):
+            parser.parse(corrupted)
+
     def test_parse(self):
         parser = TelegramParser(telegram_specifications.BELGIUM_FLUVIUS)
         try:
