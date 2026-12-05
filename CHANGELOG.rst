@@ -1,6 +1,10 @@
 Change Log
 ----------
 
+**Unreleased**
+
+- Add ESO (Lithuania) telegram specification, DSMR version ``5ESOLT`` (`PR #193 <https://github.com/ndokter/dsmr_parser/pull/193>`_ by `webmake <https://github.com/webmake>`_)
+
 **1.11.3** (2026-10-28)
 
 - Fix parsing of the Belgian maximum demand (``1-0:1.6.0``) when the meter sends the value before the timestamp, e.g. ``(006.4*kW)(261023051500)`` on the Iskra IE.5 (`PR #201 <https://github.com/ndokter/dsmr_parser/pull/201>`_ by `ndokter <https://github.com/ndokter>`_)
