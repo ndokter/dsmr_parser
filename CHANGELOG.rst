@@ -4,6 +4,7 @@ Change Log
 **Unreleased**
 
 - Add ESO (Lithuania) telegram specification, DSMR version ``5ESOLT`` (`PR #193 <https://github.com/ndokter/dsmr_parser/pull/193>`_ by `webmake <https://github.com/webmake>`_)
+- Preserve Latin-1 bytes in telegrams from meters that send them, so checksum validation no longer fails on non-ASCII characters (`PR #205 <https://github.com/ndokter/dsmr_parser/pull/205>`_ by `Solarboaters <https://github.com/Solarboaters>`_)
 
 **1.11.3** (2026-10-28)
 

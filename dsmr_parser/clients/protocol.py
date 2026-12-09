@@ -128,8 +128,6 @@ class DSMRProtocol(asyncio.Protocol):
         self.telegram_buffer.append(data)
 
         for telegram in self.telegram_buffer.get_all():
-            # Some meters include Latin-1 bytes. Preserve them for CRC validation
-            # rather than dropping/replacing bytes or raising before parsing.
             self.handle_telegram(telegram)
 
     def keep_alive(self):
