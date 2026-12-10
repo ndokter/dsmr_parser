@@ -5,14 +5,40 @@ from binascii import unhexlify
 from ctypes import c_ushort
 from decimal import Decimal
 
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from dlms_cosem.connection import XDlmsApduFactory
+from dlms_cosem.exceptions import DecryptionError as DlmsDecryptionError
 from dlms_cosem.protocol.xdlms import GeneralGlobalCipher
 
 from dsmr_parser.objects import MBusObject, MBusObjectPeak, CosemObject, ProfileGenericObject, Telegram
-from dsmr_parser.exceptions import ParseError, InvalidChecksumError
+from dsmr_parser.exceptions import ParseError, InvalidChecksumError, DecryptionError
 from dsmr_parser.value_types import timestamp
 
 logger = logging.getLogger(__name__)
+
+
+def _decrypt_without_verification(apdu, encryption_key):
+    """Decrypt a general-global-cipher APDU without verifying the GCM tag.
+
+    GCM decryption is AES-CTR with the counter starting at inc32(J0); for the
+    96-bit DLMS IV that is system_title || invocation_counter || 0x00000002.
+    This recovers the plaintext using only the encryption key, ignoring the
+    authentication tag. It is used when the caller passes ``authentication_key=
+    None`` -- e.g. for meters whose authentication key is unknown or wrong, like
+    the Luxembourg Smarty (see ESPHome's dsmr component, which decrypts the same
+    way). Integrity is then provided by the telegram's own CRC.
+
+    :param apdu: a decoded GeneralGlobalCipher APDU
+    :param bytes encryption_key: the 16 byte encryption key
+    :rtype: bytes
+    """
+    iv = apdu.system_title + apdu.invocation_counter.to_bytes(4, "big")
+    initial_counter = iv + (2).to_bytes(4, "big")
+    ciphertext = apdu.ciphered_text[:-12]  # strip the 12 byte GCM tag
+    decryptor = Cipher(
+        algorithms.AES(encryption_key), modes.CTR(initial_counter)
+    ).decryptor()
+    return decryptor.update(ciphertext) + decryptor.finalize()
 
 
 class TelegramParser(object):
@@ -50,7 +76,6 @@ class TelegramParser(object):
         if "general_global_cipher" in self.telegram_specification:
             if self.telegram_specification["general_global_cipher"]:
                 enc_key = unhexlify(encryption_key)
-                auth_key = unhexlify(authentication_key)
                 telegram_data = unhexlify(telegram_data)
                 apdu = XDlmsApduFactory.apdu_from_bytes(apdu_bytes=telegram_data)
                 if apdu.security_control.security_suite != 0:
@@ -63,7 +88,40 @@ class TelegramParser(object):
                     logger.warning("Untested compression")
                 if apdu.security_control.broadcast_key:
                     logger.warning("Untested broadcast key")
-                telegram_data = apdu.to_plain_apdu(enc_key, auth_key).decode("ascii")
+                if authentication_key is None:
+                    # Opt-in: decrypt without verifying the GCM authentication
+                    # tag, using only the encryption key, and rely on the
+                    # telegram CRC for integrity. Needed for meters whose
+                    # authentication key is unknown/wrong (e.g. the Luxembourg
+                    # Smarty -- ESPHome decrypts the same way). A wrong
+                    # encryption key yields non-ASCII garbage / no leading '/'.
+                    try:
+                        telegram_data = _decrypt_without_verification(
+                            apdu, enc_key
+                        ).decode("ascii")
+                    except (UnicodeDecodeError, ValueError):
+                        telegram_data = ""
+                    if not telegram_data.startswith("/"):
+                        raise DecryptionError(
+                            "Unable to decrypt telegram; wrong encryption key?"
+                        )
+                else:
+                    # Use the spec's embedded authentication key if the caller did not
+                    # supply one. Some meters (e.g. Luxembourg Smarty/MSN) use a fixed
+                    # public authentication key defined in the official specification.
+                    effective_auth_key = authentication_key or self.telegram_specification.get(
+                        "authentication_key", ""
+                    )
+                    auth_key = unhexlify(effective_auth_key)
+                    # A wrong key (or corrupted frame) fails GCM tag verification.
+                    # Re-raise as our own DecryptionError, which callers should
+                    # treat as fatal: with a configured key every telegram will
+                    # fail identically, so the connection should be torn down
+                    # rather than skipping telegram after telegram.
+                    try:
+                        telegram_data = apdu.to_plain_apdu(enc_key, auth_key).decode("ascii")
+                    except DlmsDecryptionError as err:
+                        raise DecryptionError("Failed to decrypt telegram: %s" % err)
             else:
                 try:
                     if unhexlify(telegram_data[0:2])[0] == GeneralGlobalCipher.TAG:
@@ -234,7 +292,20 @@ class MBusParser(DSMRObjectParser):
     2) Time Stamp (TST) of capture time of measurement value
     3) Measurement value 1 (most recent entry of buffer attribute without unit)
     4) Unit of measurement values (Unit of capture objects attribute)
+
+    Some meters (e.g. Iskra IE.5) send the value before the timestamp:
+    '1-0:1.6.0(006.4*kW)(261023051500)'. That order is swapped back here.
     """
+
+    def _parse_values(self, values):
+        # Swap to (timestamp)(value) when the value came first:
+        #   ['200509134558S', '02.589*kW'] -> unchanged
+        #   ['006.4*kW', '261023051500'] -> ['261023051500', '006.4*kW']
+        if len(values) == 2 and values[0] and '*' in values[0] \
+                and (values[1] is None or '*' not in values[1]):
+            values = [values[1], values[0]]
+
+        return super()._parse_values(values)
 
     def parse(self, line):
         return MBusObject(
@@ -270,9 +341,18 @@ class MaxDemandParser(DSMRObjectParser):
 
         obis_id_code = self._parse_obis_id_code(line)
 
-        objects = []
+        if not values or not values[0].isdigit():
+            raise ParseError('Invalid max demand history count')
 
         count = int(values[0])
+        # Some Fluvius meters report a count without any history records.
+        if len(values) == 1:
+            return []
+
+        if len(values) != 3 + count * 3:
+            raise ParseError('Max demand history does not match the reported count')
+
+        objects = []
         for i in range(1, count + 1):
             timestamp_month = ValueParser(timestamp).parse(values[i * 3 + 0])
             timestamp_occurred = ValueParser(timestamp).parse(values[i * 3 + 1])

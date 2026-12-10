@@ -1,6 +1,42 @@
 Change Log
 ----------
 
+**1.12.0** (2026-12-09)
+
+- Add ESO (Lithuania) telegram specification, DSMR version ``5ESOLT`` (`PR #193 <https://github.com/ndokter/dsmr_parser/pull/193>`_ by `webmake <https://github.com/webmake>`_)
+- Preserve Latin-1 bytes in telegrams from meters that send them, so checksum validation no longer fails on non-ASCII characters (`PR #205 <https://github.com/ndokter/dsmr_parser/pull/205>`_ by `Solarboaters <https://github.com/Solarboaters>`_)
+
+**1.11.3** (2026-10-28)
+
+- Fix parsing of the Belgian maximum demand (``1-0:1.6.0``) when the meter sends the value before the timestamp, e.g. ``(006.4*kW)(261023051500)`` on the Iskra IE.5 (`PR #201 <https://github.com/ndokter/dsmr_parser/pull/201>`_ by `ndokter <https://github.com/ndokter>`_)
+
+**1.11.2** (2026-08-01)
+
+- Detect closed socket connection (`PR #194 <https://github.com/ndokter/dsmr_parser/pull/194>`_ by `brambo123 <https://github.com/brambo123>`_)
+
+**1.11.1** (2026-07-09)
+
+- Set low latency to false to avoid CPU spike (`PR #189 <https://github.com/ndokter/dsmr_parser/pull/189>`_ by `jasperslits <https://github.com/jasperslits>`_)
+
+
+**1.11.0** (2026-06-28)
+
+- ``create_tcp_dsmr_reader`` is now a thin wrapper around ``create_dsmr_reader`` (using a ``socket://`` URL); both establish the exact same TCP connection. ``create_dsmr_reader`` gained a ``keep_alive_interval`` argument so the keep-alive watchdog can be used on either entry point. Default behaviour is unchanged. (`PR #186 <https://github.com/ndokter/dsmr_parser/pull/186>`_ by `balloob <https://github.com/balloob>`_)
+- The event loop is now resolved with ``asyncio.get_running_loop()`` instead of the deprecated ``asyncio.get_event_loop()``. Both readers must be called from within a running event loop unless an explicit ``loop`` is passed.
+- Opt-in: decrypt encrypted telegrams without verifying the GCM tag (`PR #185 <https://github.com/ndokter/dsmr_parser/pull/185>`_ by `balloob <https://github.com/balloob>`_)
+
+**1.10.0** (2026-06-24)
+
+- Binary framing for encrypted telegrams over the serial/network readers (`PR #184 <https://github.com/ndokter/dsmr_parser/pull/184>`_ by `balloob <https://github.com/balloob>`_)
+
+**1.9.0** (2026-06-19)
+
+- Only try to parse incoming data when checksum has arrived (`PR #187 <https://github.com/ndokter/dsmr_parser/pull/187>`_ by `puddly <https://github.com/puddly>`_)
+
+**1.8.0** (2026-06-08)
+
+- Add encrypted telegram support for MSn (Luxembourg Smarty) and SAGEMCOM_T210_D_R (`PR #178 <https://github.com/ndokter/dsmr_parser/pull/178>`_ by `Arvoreen75 <https://github.com/Arvoreen75>`_) and  `skrutzler <https://github.com/skrutzler>`_)
+
 **1.7.0** (2026-05-17)
 
 - Drop support for python 3.9
