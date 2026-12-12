@@ -10,11 +10,32 @@ from dlms_cosem.connection import XDlmsApduFactory
 from dlms_cosem.exceptions import DecryptionError as DlmsDecryptionError
 from dlms_cosem.protocol.xdlms import GeneralGlobalCipher
 
-from dsmr_parser.objects import MBusObject, MBusObjectPeak, CosemObject, ProfileGenericObject, Telegram
+from dsmr_parser.objects import MBusObject, MBusObjectPeak, CosemObject, ProfileGenericObject, Telegram, P1Identification
 from dsmr_parser.exceptions import ParseError, InvalidChecksumError, DecryptionError
 from dsmr_parser.value_types import timestamp
 
 logger = logging.getLogger(__name__)
+
+# IEC 62056-21 identification prefix, as used by DSMR P1 (section 6.2).
+# Bound the optional opaque suffix without rejecting the rest of a telegram.
+_P1_IDENTIFICATION = re.compile(
+    r"\A/(?P<manufacturer>[A-Z]{2}[A-Za-z])(?P<baud>[0-9])"
+    r"(?P<identification>[ -~]{0,128})\r?\n"
+)
+
+
+def _parse_p1_identification(telegram_data: str) -> P1Identification | None:
+    """Read only the first line; keep the manufacturer-specific suffix opaque."""
+    match = _P1_IDENTIFICATION.match(telegram_data)
+    if match is None:
+        return None
+
+    return P1Identification(
+        manufacturer_code=match["manufacturer"],
+        baud_rate_code=match["baud"],
+        identification=match["identification"],
+        raw_header=match.group(0).rstrip("\r\n"),
+    )
 
 
 def _decrypt_without_verification(apdu, encryption_key):
@@ -141,6 +162,7 @@ class TelegramParser(object):
             self.validate_checksum(telegram_data)
 
         telegram = Telegram()
+        telegram.p1_identification = _parse_p1_identification(telegram_data)
 
         for object in self.telegram_specification['objects']:
             pattern = self.telegram_specification_regexes[object["obis_reference"]]
