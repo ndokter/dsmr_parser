@@ -1,6 +1,10 @@
 Change Log
 ----------
 
+**1.13.0** (2026-12-12)
+
+- Expose the structured P1 identification line separately from the protocol version (`PR #208 <https://github.com/ndokter/dsmr_parser/pull/208>`_ by `Roy <https://github.com/hidiho>`_)
+
 **1.12.0** (2026-12-09)
 
 - Add ESO (Lithuania) telegram specification, DSMR version ``5ESOLT`` (`PR #193 <https://github.com/ndokter/dsmr_parser/pull/193>`_ by `webmake <https://github.com/webmake>`_)
