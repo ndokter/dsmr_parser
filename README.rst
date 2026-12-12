@@ -249,6 +249,29 @@ Below are some examples on how to get the meter data. Alternatively check out th
     telegram[obis_references.CURRENT_ELECTRICITY_USAGE]
 
 
+P1 identification line
+~~~~~~~~~~~~~~~~~~~~~~
+
+The optional ``telegram.p1_identification`` property exposes a syntactically valid
+initial slash-prefixed identification line, separately from the existing
+``P1_MESSAGE_HEADER`` OBIS protocol-version object. It provides
+``manufacturer_code``, ``baud_rate_code``, ``identification`` (the opaque
+manufacturer-specific suffix, including any escape sequence), and
+``raw_header`` (without the line terminator). The code is not a verified
+manufacturer name, and the suffix is not necessarily a physical model.
+No lookup or inference is performed. A missing, unsupported or malformed
+line returns ``None`` without rejecting otherwise valid measurements.
+The optional suffix is limited to 128 printable ASCII characters as a
+conservative parser bound; longer or non-ASCII lines remain unsupported.
+Parsing takes place after normal decryption and configured checksum validation.
+The property is not included in the named register iterator, dictionary,
+``str(telegram)``, or ``telegram.to_json()``, because the opaque text may identify
+an installation. Treat it as sensitive and avoid logging it.
+
+This does not expose a separate manufacturer or model for M-Bus channels.
+Those require explicitly documented identification data from each medium,
+not the electricity header or an inferred model from an equipment identifier.
+
 The telegram object has an iterator, can be used to find all the information elements in the current telegram:
 
 .. code-block:: python
