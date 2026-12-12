@@ -249,6 +249,19 @@ Below are some examples on how to get the meter data. Alternatively check out th
     telegram[obis_references.CURRENT_ELECTRICITY_USAGE]
 
 
+P1 identification line
+~~~~~~~~~~~~~~~~~~~~~~
+
+Use ``telegram.p1_identification`` to read the initial slash-prefixed line.
+It returns ``None`` for missing or unsupported headers. The
+``P1_MESSAGE_HEADER`` register still reports the protocol version.
+
+The property exposes ``manufacturer_code``, ``baud_rate_code``, the opaque
+``identification`` suffix and ``raw_header``. These fields do not establish
+an exact meter model or identify M-Bus devices. Raw identification can
+identify an installation. Avoid logging it. Register iteration, dictionary
+access, ``str(telegram)`` and ``telegram.to_json()`` omit it.
+
 The telegram object has an iterator, can be used to find all the information elements in the current telegram:
 
 .. code-block:: python

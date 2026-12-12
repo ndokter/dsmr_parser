@@ -1,7 +1,18 @@
+from dataclasses import dataclass, field
 from decimal import Decimal
 
 from datetime import datetime, timezone
 import json
+
+
+@dataclass(frozen=True)
+class P1Identification:
+    """Identification transmitted in the initial slash-prefixed line."""
+
+    manufacturer_code: str
+    baud_rate_code: str
+    identification: str = field(repr=False)
+    raw_header: str = field(repr=False)
 
 
 class Telegram(dict):
@@ -19,6 +30,7 @@ class Telegram(dict):
     Note: Dict like usage is deprecated. The inheritance from dict is because of backwards compatibility.
     """
     def __init__(self, *args, **kwargs):
+        self.p1_identification: P1Identification | None = None
         self._item_names = []
         self._mbus_devices = []
         super().__init__(*args, **kwargs)
