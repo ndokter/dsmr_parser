@@ -470,11 +470,13 @@ class ProfileGenericParser(DSMRObjectParser):
                 bufferValueParsers = self.buffer_types[buffer_value_obis_ID]
             else:
                 bufferValueParsers = self.parsers_for_unidentified
-        # add the parsers for the encountered value type z times
+        # add the parsers for the encountered value type z times; on a copy, as the
+        # parser is shared by every telegram and the buffer differs per line
+        value_formats = list(self.value_formats)
         for _ in range(buffer_length):
-            self.value_formats.extend(bufferValueParsers)
+            value_formats.extend(bufferValueParsers)
 
-        return [self.value_formats[i].parse(value) for i, value in enumerate(values)]
+        return [value_formats[i].parse(value) for i, value in enumerate(values)]
 
     def parse(self, line):
         return ProfileGenericObject(

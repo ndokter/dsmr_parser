@@ -1,3 +1,4 @@
+import datetime
 import unittest
 
 from dsmr_parser import telegram_specifications
@@ -86,3 +87,29 @@ class TestParserCornerCases(unittest.TestCase):
         assert testitem.values == [{'value': 0, 'unit': None}, {'value': None, 'unit': None}]
         json = testitem.to_json()
         assert json == '{"buffer_length": 0, "buffer_type": null, "buffer": []}'
+
+    def test_power_event_log_parser_keeps_no_state_between_lines(self):
+        # A parser is shared by every telegram of a specification, so parsing a
+        # line must not grow its list of value parsers.
+        pef_parser = ProfileGenericParser(BUFFER_TYPES, PG_HEAD_PARSERS, PG_UNIDENTIFIED_BUFFERTYPE_PARSERS)
+        pefl_line = r'1-0:99.97.0(2)(0-0:96.7.19)(101208152415W)(0000000240*s)(101208151004W)(0000000301*s)\r\n'
+
+        for _ in range(3):
+            pef_parser.parse(pefl_line)
+
+        assert len(pef_parser.value_formats) == len(PG_HEAD_PARSERS)
+
+    def test_power_event_log_after_an_unidentified_buffer_type(self):
+        # The buffer values of a known type are parsed with that type's parsers,
+        # whatever the previous line held.
+        pef_parser = ProfileGenericParser(BUFFER_TYPES, PG_HEAD_PARSERS, PG_UNIDENTIFIED_BUFFERTYPE_PARSERS)
+        pef_parser.parse(r'1-0:99.97.0(1)(0-0:96.7.99)(101208152415W)(0000000240*s)\r\n')
+
+        testitem = pef_parser.parse(r'1-0:99.97.0(1)(0-0:96.7.19)(101208152415W)(0000000240*s)\r\n')
+
+        assert testitem.buffer_type == '0-0:96.7.19'
+        assert testitem.values[2] == {
+            'value': datetime.datetime(2010, 12, 8, 14, 24, 15, tzinfo=datetime.timezone.utc),
+            'unit': None,
+        }
+        assert testitem.values[3] == {'value': 240, 'unit': 's'}
