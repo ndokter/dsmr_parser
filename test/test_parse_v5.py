@@ -280,3 +280,20 @@ class TelegramParserV5Test(unittest.TestCase):
         assert mbus1.MBUS_METER_READING.unit is None
         assert isinstance(mbus1.MBUS_METER_READING.value, Decimal)
         assert mbus1.MBUS_METER_READING.value == Decimal('0.000')
+
+    def test_mbus_reading_empty_channel(self):
+        # Issue 160
+        # Some meters send '0-1:24.2.1(0)' for an M-Bus channel without a device.
+        # That line should not fail to parse.
+        empty_channel_telegram = TELEGRAM_V5.replace(
+            '0-1:24.2.1(170102161005W)(00000.107*m3)\r\n',
+            '0-1:24.2.1(0)\r\n'
+        )
+        parser = TelegramParser(telegram_specifications.V5, apply_checksum_validation=False)
+        telegram = parser.parse(empty_channel_telegram, throw_ex=True)
+
+        mbus1 = telegram.get_mbus_device_by_channel(1)
+        assert isinstance(mbus1.MBUS_METER_READING, MBusObject)
+        assert mbus1.MBUS_METER_READING.datetime is None
+        assert mbus1.MBUS_METER_READING.value is None
+        assert mbus1.MBUS_METER_READING.unit is None
