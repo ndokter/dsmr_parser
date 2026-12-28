@@ -324,9 +324,23 @@ class MBusParser(DSMRObjectParser):
 
     Some meters (e.g. Iskra IE.5) send the value before the timestamp:
     '1-0:1.6.0(006.4*kW)(261023051500)'. That order is swapped back here.
+
+    Some meters send '0-1:24.2.1(0)' for an M-Bus channel without a device.
+    That is parsed as an empty reading (no timestamp and no value).
     """
 
+    def _is_line_wellformed(self, line, values):
+        if self._is_empty_channel(values):
+            return True
+        return super()._is_line_wellformed(line, values)
+
+    def _is_empty_channel(self, values):
+        return len(self.value_formats) == 2 and values == ['0']
+
     def _parse_values(self, values):
+        if self._is_empty_channel(values):
+            values = [None, None]
+
         # Swap to (timestamp)(value) when the value came first:
         #   ['200509134558S', '02.589*kW'] -> unchanged
         #   ['006.4*kW', '261023051500'] -> ['261023051500', '006.4*kW']
